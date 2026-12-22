@@ -221,3 +221,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Project-specific ----
+# Secrets: never commit real passwords
+.env
+
+# Downloaded data and local exports (the pipeline re-creates them from the API)
+data/
+*.parquet
+*.csv
+!mappings/*.csv
+
+# Logs
+logs/
+*.log
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
