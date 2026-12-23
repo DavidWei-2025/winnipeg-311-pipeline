@@ -76,9 +76,10 @@ def load_pages(conn, batch_id: int, pages: Iterable[list[dict]],
                source: str = "api") -> tuple[int, int, str | None]:
     """Load all pages of one run in a single transaction: all rows, or none.
 
-    Rows are first copied into a temporary staging table (fast), then inserted into
-    Bronze. A row whose (case_id, interaction_id, row_hash) is already stored is
-    skipped, so re-running a load never creates duplicates.
+    Rows are first copied into a temporary staging table (fast), then only the rows
+    that are not in Bronze yet are inserted. A row whose (case_id, interaction_id,
+    row_hash) is already stored is skipped, so re-running a load never creates
+    duplicates, and a daily full snapshot stores only what changed.
 
     Returns (rows received, rows inserted, newest :updated_at seen).
     """
@@ -106,12 +107,25 @@ def load_pages(conn, batch_id: int, pages: Iterable[list[dict]],
                         if updated and (max_updated is None or updated > max_updated):
                             max_updated = updated
 
-            # Keep only rows that are new or have changed
+            # Table statistics let PostgreSQL pick a fast plan for the comparison below
+            cur.execute("ANALYZE stage")
+
+            # Keep only rows that are new or have changed. On a daily snapshot almost every
+            # row is already stored, so the stage is compared with Bronze in one pass
+            # (an anti-join) instead of checking the unique key row by row.
+            # ON CONFLICT is a safety net for duplicate rows inside the stage itself.
             cur.execute(sql.SQL(
                 "INSERT INTO bronze.service_requests_raw ({cols}, batch_id) "
-                "SELECT {cols}, %s FROM stage "
+                "SELECT {s_cols}, %s FROM stage AS s "
+                "WHERE NOT EXISTS ("
+                "  SELECT 1 FROM bronze.service_requests_raw AS r "
+                "  WHERE r.case_id = s.case_id "
+                "    AND r.interaction_id = s.interaction_id "
+                "    AND r.row_hash = s.row_hash) "
                 "ON CONFLICT (case_id, interaction_id, row_hash) DO NOTHING"
-            ).format(cols=columns), (batch_id,))
+            ).format(cols=columns,
+                     s_cols=sql.SQL(", ").join(sql.Identifier("s", c) for c in BRONZE_COLUMNS)),
+                (batch_id,))
             inserted = cur.rowcount
 
     return received, inserted, max_updated

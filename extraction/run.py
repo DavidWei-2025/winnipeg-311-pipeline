@@ -2,8 +2,9 @@
 
 Usage (from the project folder):
 
-    python -m extraction.run export                       # first load: bulk export, every year since BACKFILL_START_YEAR
-    python -m extraction.run incremental                  # daily: rows added or changed since the last run
+    python -m extraction.run export                       # first load AND daily load: bulk export snapshot;
+                                                          # only new or changed rows are stored
+    python -m extraction.run incremental                  # fallback: query API by :updated_at (slow, about 40 rows/s)
     python -m extraction.run backfill --year 2025         # repair one year through the query API (slow)
     python -m extraction.run backfill --year 2025 --max-pages 1   # quick test: first page only
 """
@@ -66,7 +67,11 @@ def year_pages(client, settings, year):
 
 
 def export(conn, settings, max_pages):
-    """First load: every Service Request since BACKFILL_START_YEAR from the bulk CSV export."""
+    """Load a snapshot of every Service Request since BACKFILL_START_YEAR from the bulk CSV export.
+
+    Used for the first load and for the daily load. Downloading the snapshot takes a few
+    minutes; only rows that are new or changed since the last load are stored.
+    """
     first = f"{settings.backfill_start_year}-01-01T00:00:00"
     query = f"SELECT * WHERE {SERVICE_REQUESTS} AND open_date >= '{first}'"
 
@@ -109,7 +114,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Load 311 Service Requests into Bronze.")
     sub = parser.add_subparsers(dest="mode", required=True)
 
-    p_exp = sub.add_parser("export", help="first load from the bulk CSV export")
+    p_exp = sub.add_parser("export", help="first and daily load from the bulk CSV export")
     p_exp.add_argument("--max-pages", type=int, help="stop after this many chunks of 10,000 rows (for testing)")
 
     p_back = sub.add_parser("backfill", help="load whole years through the query API (slow)")
@@ -118,7 +123,7 @@ def main(argv=None):
     p_back.add_argument("--end-year", type=int, help="last year (default: this year)")
     p_back.add_argument("--max-pages", type=int, help="stop after this many pages (for testing)")
 
-    p_inc = sub.add_parser("incremental", help="load rows changed since the last run")
+    p_inc = sub.add_parser("incremental", help="fallback: rows changed since the last run, through the slow query API")
     p_inc.add_argument("--overlap-days", type=int, default=2, help="days to re-check (default: 2)")
     p_inc.add_argument("--max-pages", type=int, help="stop after this many pages (for testing)")
 
