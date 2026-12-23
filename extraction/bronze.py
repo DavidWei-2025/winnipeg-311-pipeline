@@ -72,7 +72,8 @@ def fail_batch(conn, batch_id: int, error: BaseException) -> None:
     )
 
 
-def load_pages(conn, batch_id: int, pages: Iterable[list[dict]]) -> tuple[int, int, str | None]:
+def load_pages(conn, batch_id: int, pages: Iterable[list[dict]],
+               source: str = "api") -> tuple[int, int, str | None]:
     """Load all pages of one run in a single transaction: all rows, or none.
 
     Rows are first copied into a temporary staging table (fast), then inserted into
@@ -98,7 +99,7 @@ def load_pages(conn, batch_id: int, pages: Iterable[list[dict]]) -> tuple[int, i
             with cur.copy(sql.SQL("COPY stage ({cols}) FROM STDIN").format(cols=columns)) as copy:
                 for page in pages:
                     for record in page:
-                        row = to_row(record)
+                        row = to_row(record, source)
                         copy.write_row(row)
                         received += 1
                         updated = row[updated_index]

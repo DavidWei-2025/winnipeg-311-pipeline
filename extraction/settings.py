@@ -14,6 +14,7 @@ class Settings:
     postgres_user: str
     postgres_password: str
     api_url: str
+    export_url: str
     app_token: str | None
     backfill_start_year: int
     page_size: int
@@ -29,6 +30,7 @@ def load_settings() -> Settings:
         postgres_user=os.getenv("POSTGRES_USER", "postgres"),
         postgres_password=os.getenv("POSTGRES_PASSWORD", ""),
         api_url=os.getenv("SOCRATA_BASE_URL", "https://data.winnipeg.ca/resource/u7f6-5326.json"),
+        export_url=os.getenv("SOCRATA_EXPORT_URL", "https://data.winnipeg.ca/api/v3/views/u7f6-5326/export.csv"),
         app_token=os.getenv("SOCRATA_APP_TOKEN") or None,
         backfill_start_year=int(os.getenv("BACKFILL_START_YEAR", "2019")),
         page_size=int(os.getenv("PAGE_SIZE", "50000")),
