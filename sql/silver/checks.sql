@@ -45,3 +45,30 @@ FROM (
     GROUP BY case_id, interaction_id, batch_id
     HAVING count(*) > 1
 ) d;
+
+-- 6. silver.cases: one row per case, and every interaction counted once
+SELECT
+    (SELECT count(*) FROM silver.cases)                   AS case_rows,
+    (SELECT count(DISTINCT case_id) FROM silver.interactions) AS cases_in_interactions,
+    (SELECT sum(interaction_count) FROM silver.cases)      AS interactions_counted,
+    (SELECT count(*) FROM silver.interactions)             AS interaction_rows;
+
+-- 7. silver.cases takes type, status and dates from one interaction, which is only right if
+--    all interactions of a case agree. Expect all 0; if not, 003_load_cases.sql needs a new rule.
+SELECT
+    count(*) FILTER (WHERE d_type   > 1) AS type_differs,
+    count(*) FILTER (WHERE d_reason > 1) AS reason_differs,
+    count(*) FILTER (WHERE d_status > 1) AS status_differs,
+    count(*) FILTER (WHERE d_open   > 1) AS open_at_differs,
+    count(*) FILTER (WHERE d_closed > 1) AS closed_at_differs
+FROM (
+    SELECT case_id,
+           count(DISTINCT type)        AS d_type,
+           count(DISTINCT reason)      AS d_reason,
+           count(DISTINCT case_status) AS d_status,
+           count(DISTINCT open_at)     AS d_open,
+           count(DISTINCT closed_at)   AS d_closed
+    FROM silver.interactions
+    GROUP BY case_id
+    HAVING count(*) > 1
+) x;

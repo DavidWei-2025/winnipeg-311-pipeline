@@ -18,7 +18,11 @@ SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
 # SQL files for each layer, run in this order
 LAYERS = {
-    "silver": ["silver/001_create_silver.sql", "silver/002_load_interactions.sql"],
+    "silver": [
+        "silver/001_create_silver.sql",
+        "silver/002_load_interactions.sql",
+        "silver/003_load_cases.sql",
+    ],
 }
 
 
@@ -39,8 +43,9 @@ def main(argv=None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     with connect(load_settings()) as conn:
         build(conn, args.layer)
-        rows = conn.execute("SELECT count(*) FROM silver.interactions").fetchone()[0]
-        log.info("silver.interactions: %s rows", f"{rows:,}")
+        for table in ("silver.interactions", "silver.cases"):
+            rows = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            log.info("%s: %s rows", table, f"{rows:,}")
 
 
 if __name__ == "__main__":

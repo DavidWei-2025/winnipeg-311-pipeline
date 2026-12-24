@@ -43,3 +43,44 @@ CREATE TABLE IF NOT EXISTS silver.interactions (
 
 CREATE INDEX IF NOT EXISTS ix_interactions_open_at ON silver.interactions (open_at);
 CREATE INDEX IF NOT EXISTS ix_interactions_type    ON silver.interactions (type_clean);
+
+-- One row per case. Profiling on Dec 24, 2026 showed that every interaction of a case
+-- carries the same type, reason, status, open date and closed date. Only the channel and
+-- the location differ: several people can report the same problem (for example a water
+-- main break), and each report is linked to one case as a new interaction.
+CREATE TABLE IF NOT EXISTS silver.cases (
+    case_id               TEXT        NOT NULL,
+
+    -- The same for every interaction of the case
+    subject               TEXT,
+    reason                TEXT,
+    type                  TEXT,
+    type_clean            TEXT,
+    is_vof                BOOLEAN     NOT NULL,
+    case_status           TEXT,
+    open_at               TIMESTAMPTZ,
+    closed_at             TIMESTAMPTZ,
+    days_to_close         NUMERIC(10, 2),
+
+    -- From the first interaction (lowest interaction_id): the original report
+    first_interaction_id  TEXT        NOT NULL,
+    first_channel_type    TEXT,
+
+    -- From the first interaction that has a location (or the first one, if none has)
+    neighbourhood         TEXT,
+    ward                  TEXT,
+    longitude             DOUBLE PRECISION,
+    latitude              DOUBLE PRECISION,
+
+    -- How many times the problem was reported, from how many places and channels
+    interaction_count     INTEGER     NOT NULL,
+    location_count        INTEGER     NOT NULL,  -- distinct points; 0 when no report has one
+    channel_count         INTEGER     NOT NULL,  -- distinct channel types
+
+    built_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    PRIMARY KEY (case_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_cases_open_at ON silver.cases (open_at);
+CREATE INDEX IF NOT EXISTS ix_cases_type    ON silver.cases (type_clean);
