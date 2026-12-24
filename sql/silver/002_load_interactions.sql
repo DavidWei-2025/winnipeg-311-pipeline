@@ -1,0 +1,78 @@
+-- Rebuild silver.interactions from Bronze.
+-- A full rebuild (about 3.1 million rows) takes about a minute, and it is
+-- simpler and safer than updating rows in place. The runner wraps this file in
+-- one transaction, so readers see either the old table or the new one.
+
+TRUNCATE silver.interactions;
+
+INSERT INTO silver.interactions (
+    case_id, interaction_id,
+    channel_type, subject, reason, type, type_clean, is_vof,
+    case_status, neighbourhood, ward,
+    open_at, closed_at, days_to_close,
+    longitude, latitude,
+    raw_id, batch_id, source_loaded_at, version_count
+)
+WITH ranked AS (
+    -- Number the versions of each interaction, newest first
+    SELECT r.*,
+           row_number() OVER w AS version_rank,
+           count(*)     OVER (PARTITION BY r.case_id, r.interaction_id) AS version_count
+    FROM bronze.service_requests_raw r
+    WINDOW w AS (PARTITION BY r.case_id, r.interaction_id
+                 ORDER BY r.loaded_at DESC, r.raw_id DESC)
+),
+latest AS (
+    SELECT * FROM ranked WHERE version_rank = 1
+),
+parsed AS (
+    SELECT l.*,
+           -- Dates come as '2019-07-15T19:31:00.000' (API) or '2019 Jul 15 07:31:00 PM' (export).
+           -- Both are Winnipeg local time.
+           CASE
+               WHEN nullif(trim(l.open_date), '') IS NULL THEN NULL
+               WHEN l.open_date LIKE '%T%' THEN left(trim(l.open_date), 19)::timestamp
+               ELSE to_timestamp(trim(l.open_date), 'YYYY Mon DD HH12:MI:SS AM')::timestamp
+           END AS open_local,
+           CASE
+               WHEN nullif(trim(l.closed_date), '') IS NULL THEN NULL
+               WHEN l.closed_date LIKE '%T%' THEN left(trim(l.closed_date), 19)::timestamp
+               ELSE to_timestamp(trim(l.closed_date), 'YYYY Mon DD HH12:MI:SS AM')::timestamp
+           END AS closed_local,
+           -- Points come as GeoJSON text (API) or 'POINT (lon lat)' (export)
+           CASE
+               WHEN l.geometry LIKE '{%' THEN (l.geometry::jsonb -> 'coordinates' ->> 0)::double precision
+               ELSE (regexp_match(l.geometry, 'POINT\s*\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)', 'i'))[1]::double precision
+           END AS lon,
+           CASE
+               WHEN l.geometry LIKE '{%' THEN (l.geometry::jsonb -> 'coordinates' ->> 1)::double precision
+               ELSE (regexp_match(l.geometry, 'POINT\s*\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)', 'i'))[2]::double precision
+           END AS lat
+    FROM latest l
+)
+SELECT
+    p.case_id,
+    p.interaction_id,
+    nullif(trim(p.channel_type), ''),
+    nullif(trim(p.subject), ''),
+    nullif(trim(p.reason), ''),
+    nullif(trim(p.type), ''),
+    nullif(regexp_replace(trim(p.type), '_vof$', '', 'i'), ''),
+    coalesce(trim(p.type) ~* '_vof$', false),
+    nullif(trim(p.case_status), ''),
+    nullif(trim(p.neighbourhood), ''),
+    nullif(trim(p.ward), ''),
+    p.open_local   AT TIME ZONE 'America/Winnipeg',
+    p.closed_local AT TIME ZONE 'America/Winnipeg',
+    -- Real elapsed time, so a daylight-saving change in between is counted correctly
+    round((extract(epoch FROM (p.closed_local AT TIME ZONE 'America/Winnipeg')
+                            - (p.open_local   AT TIME ZONE 'America/Winnipeg')) / 86400)::numeric, 2),
+    round(p.lon::numeric, 6)::double precision,
+    round(p.lat::numeric, 6)::double precision,
+    p.raw_id,
+    p.batch_id,
+    p.loaded_at,
+    p.version_count
+FROM parsed p;
+
+ANALYZE silver.interactions;

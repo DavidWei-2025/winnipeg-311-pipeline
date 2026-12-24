@@ -1,0 +1,43 @@
+-- Data quality checks for silver.interactions.
+-- Run after each Silver build. Each query returns a small table to read.
+
+-- 1. Row counts: Silver should hold one row per interaction in Bronze
+SELECT
+    (SELECT count(*) FROM silver.interactions) AS silver_rows,
+    (SELECT count(*) FROM (SELECT DISTINCT case_id, interaction_id
+                           FROM bronze.service_requests_raw) x) AS bronze_interactions,
+    (SELECT count(DISTINCT case_id) FROM silver.interactions) AS cases;
+
+-- 2. Values that did not parse: text was there, but the typed column is NULL (expect all 0)
+SELECT
+    count(*) FILTER (WHERE r.open_date   IS NOT NULL AND s.open_at   IS NULL) AS open_date_failed,
+    count(*) FILTER (WHERE r.closed_date IS NOT NULL AND s.closed_at IS NULL) AS closed_date_failed,
+    count(*) FILTER (WHERE r.geometry    IS NOT NULL AND s.longitude IS NULL) AS geometry_failed
+FROM silver.interactions s
+JOIN bronze.service_requests_raw r ON r.raw_id = s.raw_id;
+
+-- 3. Rules from profiling
+SELECT
+    count(*) FILTER (WHERE closed_at IS NULL AND case_status NOT IN ('Open', 'In-Progress')) AS closed_status_without_date,
+    count(*) FILTER (WHERE closed_at IS NOT NULL AND case_status IN ('Open', 'In-Progress')) AS open_status_with_date,
+    count(*) FILTER (WHERE days_to_close < 0)                                              AS closed_before_open,
+    count(*) FILTER (WHERE open_at < '2019-01-01' OR open_at > now())                     AS open_date_out_of_range,
+    count(*) FILTER (WHERE longitude NOT BETWEEN -97.6 AND -96.8
+                        OR latitude  NOT BETWEEN  49.6 AND  50.1)                          AS point_outside_winnipeg
+FROM silver.interactions;
+
+-- 4. Interactions with more than one version in Bronze (changed over time)
+SELECT version_count, count(*) AS interactions
+FROM silver.interactions
+GROUP BY version_count
+ORDER BY version_count;
+
+-- 5. Two versions of the same interaction loaded in the same batch.
+--    Should be 0: it would mean the export held the same interaction twice with different values.
+SELECT count(*) AS same_batch_duplicates
+FROM (
+    SELECT case_id, interaction_id, batch_id
+    FROM bronze.service_requests_raw
+    GROUP BY case_id, interaction_id, batch_id
+    HAVING count(*) > 1
+) d;
