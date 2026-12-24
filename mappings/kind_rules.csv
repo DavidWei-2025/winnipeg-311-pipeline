@@ -1,0 +1,7 @@
+priority,pattern,request_kind
+10,follow ?up|followup|existing sr|additional inquiry|additional info,Follow-up
+20,^(transferred|transfered|transferrred|trasnferred|transfer) |\(tt|\(t ?& ?t|take ?(&|and) ?transfer|t&t,Transfer
+30,commendation|thank you|opinion|feedback|quality of service|staff complaint|staff concern,Feedback
+40,payment|pay |billing|bill |^ubc|refund|licen|renew|registration|register|booking|book |reservation|rental|application|permit|form$|form |tee time|account|order|load card|buy a card|green fee|purchase|processed|tax credit|self declaration|address change|copy|figures|receipt|statement|subsidy,"Account, payment or booking"
+50,inquir|inq$|inq |inq\.|information|info |info$|question|how are my|where do i|status|calculated|explanation,Information
+90,.,Service request

@@ -1,0 +1,33 @@
+priority,reason,pattern,service_group,is_winter
+10,,tree damaged,"Trees, forestry and pests",false
+20,,snow|sanding|frozen|plow|ice control|parking ban|front approach|hydrant buried,Snow and ice,true
+30,Corporate Support Services,follow ?up,311 follow-up,false
+40,Utility Billing Centre,.,Utility billing,false
+41,Water and Waste,^ubc|billing|payment arrangements|myutility,Utility billing,false
+50,Parking Authority,.,Parking and vehicles for hire,false
+51,Assessment and Taxation,.,Property tax and assessment,false
+52,Animal Services Agency,.,Animal services,false
+53,Transit - Winnipeg Transit,.,Transit,false
+54,Winnipeg Transit Plus,.,Transit,false
+55,Golf Services,.,"Recreation, pools and libraries",false
+100,,catch basin|manhole|sewer|sump pump|downspout|down spout|drainage|flood|retention basin|culvert|ditch|wastewater|outfall|grease trap|standing water|chemical disposal|chemical and fuel|swimming pool discharge|treatment plant|backflow,Water and sewer,false
+110,Water and Waste,water|pressure|hydrant|valve box|service box|hose lines|meter|lead pipe|lead testing|standpipe|life preserver|fix a leak|toilet,Water and sewer,false
+120,Water and Waste,garbage|recycl|bulky|cart|collection|yard waste|landfill|4r depot|appliance|ozone|ods|surplus waste|dump|abandoned|waste|compost|bfi bin|clothes bin|operator standards|chip in|items lost|contractor concern|calendar|walk up service|fee per dwelling|dead animal,Garbage and recycling,false
+200,,tree|forestry|pruning|dutch elm|ded |elm |ash borer|eab |stump|brush pick|caterpillar|insect|mosquito|wasp|fogging|weed|loosestrife|beaver|naturalist,"Trees, forestry and pests",false
+210,,graffiti,Graffiti,false
+220,,park[^ei]|park$|playground|athletic field|baseball|tennis|skate board|skating rink|rink|toboggan|ski trail|boat dock|lawn bowling|garden plot|community garden|planter|shrub bed|living prairie|bandmobile,Parks and outdoor amenities,false
+230,,pothole|paved|gravel|curb|sidewalk|back ?lane|debris|hazardous road|road repair|sweep|excavation|boulevard|blvd|right of way|row |barricade|bridge|railway crossing|lane widening|vibration|needle|homeless|encampment|litter|shopping cart|driveway|street maintenance|active transportation|bike lane|pathway|capital project|construction|engineering|festive light|decorative light|banner pole|road|streets,Roads and sidewalks,false
+240,,traffic|signal|sign|speed|lighting|tmc|camera footage|over dimension|pedestrian|calming|know your zone|towing|missing vehicle|missing car,Traffic and signs,false
+150,Community Services,housing complaint|by-?law|vacant build|liveability|taxi|business licen|short-term rental|re stra|boarding permit|bedbug|covid|mhrp|home repair|roadside memorial|illegal dumping|neighbourhood characterization,By-law and housing,false
+160,"Planning, Property and Development",zoning|inspection|building by-law|unsafe|rooming house|electrical|occupancy|without permit|esu |fence|encroachment|mobile sign|home based business|debris and refuse|parking pad,By-law and housing,false
+400,Community Services,.,"Recreation, pools and libraries",false
+410,"Planning, Property and Development",.,"City property, planning and cemeteries",false
+420,Police - Winnipeg Police Service,.,Police and fire,false
+430,Fire Paramedic Service,.,Police and fire,false
+440,City Clerks,.,"Council, elections and administration",false
+450,Corporate Support Services,.,"Council, elections and administration",false
+460,Corporate Finance,.,Claims against the City,false
+470,Community Development,.,Roads and sidewalks,false
+800,Water and Waste,.,Other water and waste,false
+810,Public Works,.,Other public works,false
+900,,.,Other,false

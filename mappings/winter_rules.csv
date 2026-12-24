@@ -1,0 +1,14 @@
+priority,pattern,winter_group
+10,plow.*damage|damage.*plow|plow sod|plow curb,Plow damage
+20,parked vehicle|parking ban,Parked vehicles
+30,accessibility,Accessibility clearing
+40,hydrant,Fire hydrants
+50,bus stop,Bus stops
+60,back ?lane|backlane,Back lanes
+70,sidewalk|pathway|path/trail|trail|active trans|(^| )at( |$)|[0-9]at( |$),Sidewalks and pathways
+80,front approach,Front approaches
+90,high pile,High piles
+55,frozen|catch basin|culvert,Frozen catch basins and culverts
+110,sanding,Sanding
+120,snow remova|street|snow,Streets
+900,.,Other winter

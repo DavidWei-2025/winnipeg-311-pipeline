@@ -1,0 +1,10 @@
+priority,pattern,channel_group
+10,^voice,Phone
+20,^e-?mail,Email
+30,^vof$|self service|^wap$,Online form
+40,^mobile,Mobile app
+50,^sms,Text message
+60,social,Social media
+70,face,In person
+80,^dept,Created by City staff
+900,.,Unknown
