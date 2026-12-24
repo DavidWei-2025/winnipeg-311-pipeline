@@ -72,3 +72,17 @@ FROM (
     GROUP BY case_id
     HAVING count(*) > 1
 ) x;
+
+-- 8. Mapping coverage: share of cases in each service group. "Other ..." groups are the
+--    fallbacks; together they should stay under about 2% (1.05% on Dec 24, 2026).
+SELECT m.service_group,
+       count(*)                                          AS cases,
+       round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS pct
+FROM silver.cases c
+JOIN silver.type_map m
+  ON m.reason = coalesce(c.reason, '') AND m.type_clean = coalesce(c.type_clean, '')
+GROUP BY m.service_group
+ORDER BY cases DESC;
+
+-- 9. Channels that no rule recognised (expect only 'Unknown' itself)
+SELECT channel_type FROM silver.channel_map WHERE channel_group = 'Unknown';

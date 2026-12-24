@@ -84,3 +84,49 @@ CREATE TABLE IF NOT EXISTS silver.cases (
 
 CREATE INDEX IF NOT EXISTS ix_cases_open_at ON silver.cases (open_at);
 CREATE INDEX IF NOT EXISTS ix_cases_type    ON silver.cases (type_clean);
+
+-- Mapping rules, loaded from the CSV files in mappings/ on every build.
+-- Each rule is a case-insensitive regular expression; for each value the rule with the
+-- lowest priority number that matches wins. The last rule of each file matches everything.
+CREATE TABLE IF NOT EXISTS silver.type_rules (
+    priority       INTEGER PRIMARY KEY,
+    reason         TEXT,              -- only apply to this department; NULL = any department
+    pattern        TEXT    NOT NULL,
+    service_group  TEXT    NOT NULL,
+    is_winter      BOOLEAN NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS silver.winter_rules (
+    priority       INTEGER PRIMARY KEY,
+    pattern        TEXT    NOT NULL,
+    winter_group   TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS silver.kind_rules (
+    priority       INTEGER PRIMARY KEY,
+    pattern        TEXT    NOT NULL,
+    request_kind   TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS silver.channel_rules (
+    priority       INTEGER PRIMARY KEY,
+    pattern        TEXT    NOT NULL,
+    channel_group  TEXT    NOT NULL
+);
+
+-- The result of the rules: one row per (department, type) and one row per channel
+CREATE TABLE IF NOT EXISTS silver.type_map (
+    reason              TEXT    NOT NULL,
+    type_clean          TEXT    NOT NULL,
+    service_group       TEXT    NOT NULL,
+    is_winter           BOOLEAN NOT NULL,
+    winter_group        TEXT,            -- only for winter types
+    request_kind        TEXT    NOT NULL,
+    type_rule_priority  INTEGER NOT NULL, -- which rule matched, to explain the result
+    PRIMARY KEY (reason, type_clean)
+);
+
+CREATE TABLE IF NOT EXISTS silver.channel_map (
+    channel_type   TEXT PRIMARY KEY,
+    channel_group  TEXT NOT NULL
+);
