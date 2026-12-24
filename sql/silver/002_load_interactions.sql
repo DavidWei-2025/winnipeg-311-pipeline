@@ -1,7 +1,11 @@
 -- Rebuild silver.interactions from Bronze.
--- A full rebuild (about 3.1 million rows) takes about a minute, and it is
+-- A full rebuild (about 3.1 million rows) takes a few minutes, and it is
 -- simpler and safer than updating rows in place. The runner wraps this file in
 -- one transaction, so readers see either the old table or the new one.
+
+-- Give the sort that finds the latest version more memory, so it does not spill to disk.
+-- SET LOCAL only lasts until the end of this transaction.
+SET LOCAL work_mem = '512MB';
 
 TRUNCATE silver.interactions;
 
@@ -67,8 +71,13 @@ SELECT
     -- Real elapsed time, so a daylight-saving change in between is counted correctly
     round((extract(epoch FROM (p.closed_local AT TIME ZONE 'America/Winnipeg')
                             - (p.open_local   AT TIME ZONE 'America/Winnipeg')) / 86400)::numeric, 2),
-    round(p.lon::numeric, 6)::double precision,
-    round(p.lat::numeric, 6)::double precision,
+    -- 262 rows hold the point (-103.49, 0.00): the origin (0, 0) of the City's map grid
+    -- converted to longitude/latitude, which means "no location". Points outside
+    -- Winnipeg are stored as NULL; Bronze still has the raw text.
+    CASE WHEN p.lon BETWEEN -97.6 AND -96.8 AND p.lat BETWEEN 49.6 AND 50.1
+         THEN round(p.lon::numeric, 6)::double precision END,
+    CASE WHEN p.lon BETWEEN -97.6 AND -96.8 AND p.lat BETWEEN 49.6 AND 50.1
+         THEN round(p.lat::numeric, 6)::double precision END,
     p.raw_id,
     p.batch_id,
     p.loaded_at,

@@ -12,7 +12,11 @@ SELECT
 SELECT
     count(*) FILTER (WHERE r.open_date   IS NOT NULL AND s.open_at   IS NULL) AS open_date_failed,
     count(*) FILTER (WHERE r.closed_date IS NOT NULL AND s.closed_at IS NULL) AS closed_date_failed,
-    count(*) FILTER (WHERE r.geometry    IS NOT NULL AND s.longitude IS NULL) AS geometry_failed
+    -- geometry_failed leaves out the placeholder point (-103.49, 0.00), counted next
+    count(*) FILTER (WHERE r.geometry    IS NOT NULL AND s.longitude IS NULL
+                       AND r.geometry !~ '-103\.4')                                     AS geometry_failed,
+    -- Placeholder points (-103.49, 0.00) that Silver stores as NULL (262 on Dec 24, 2026)
+    count(*) FILTER (WHERE r.geometry    IS NOT NULL AND s.longitude IS NULL)             AS geometry_set_to_null
 FROM silver.interactions s
 JOIN bronze.service_requests_raw r ON r.raw_id = s.raw_id;
 
