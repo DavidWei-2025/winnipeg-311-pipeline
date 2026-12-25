@@ -17,7 +17,7 @@ RULE_FILES = {
 
 def read_rules(file_name: str) -> list[dict]:
     """Read one rule file and check it: unique priorities, valid patterns, a catch-all last rule."""
-    with open(MAPPINGS_DIR / file_name, newline="", encoding="utf-8") as f:
+    with open(MAPPINGS_DIR / file_name, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
 
     priorities = [int(row["priority"]) for row in rows]
