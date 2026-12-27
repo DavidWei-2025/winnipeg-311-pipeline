@@ -35,7 +35,25 @@ SELECT
     (SELECT sum(open_cases) FROM gold.open_backlog)             AS backlog_cases,
     (SELECT count(*)        FROM gold.fact_cases WHERE is_open) AS open_cases;
 
--- 5. A first look: time to close for field service requests in 2025, by service group
+-- 5. Age buckets: every open case has one, other cases have none (expect both 0),
+--    and the buckets add up to the open cases
+SELECT
+    count(*) FILTER (WHERE is_open AND age_bucket IS NULL)         AS open_without_bucket,
+    count(*) FILTER (WHERE NOT is_open AND age_bucket IS NOT NULL) AS bucket_on_not_open,
+    count(*) FILTER (WHERE age_bucket IS NOT NULL)                 AS cases_with_bucket,
+    count(*) FILTER (WHERE is_open)                                AS open_cases
+FROM gold.fact_cases;
+
+-- 6. Open cases by age bucket
+SELECT age_bucket,
+       count(*) AS open_cases,
+       round(100.0 * count(*) / sum(count(*)) OVER (), 1) AS pct
+FROM gold.fact_cases
+WHERE is_open
+GROUP BY age_bucket, age_bucket_order
+ORDER BY age_bucket_order;
+
+-- 7. A first look: time to close for field service requests in 2025, by service group
 SELECT s.service_group,
        count(*) AS closed_cases,
        round(percentile_cont(0.5) WITHIN GROUP (ORDER BY f.days_to_close)::numeric, 1) AS median_days,

@@ -69,11 +69,18 @@ CREATE TABLE IF NOT EXISTS gold.fact_cases (
     closed_at          TIMESTAMPTZ,
     days_to_close      NUMERIC(10, 2),        -- closed cases only
     days_open          NUMERIC(10, 2),        -- open cases only: age at build time
+    age_bucket         TEXT,                  -- open cases only: '0-7 days', '8-30 days', ...
+    age_bucket_order   INTEGER,               -- open cases only: 1 to 5, for sorting in reports
     interaction_count  INTEGER     NOT NULL,  -- how many times the problem was reported
     longitude          DOUBLE PRECISION,
     latitude           DOUBLE PRECISION,
     PRIMARY KEY (case_id)
 );
+
+-- Add the age columns to a fact table that was created before they existed.
+-- CREATE TABLE IF NOT EXISTS skips a table that is already there, so it cannot add them.
+ALTER TABLE gold.fact_cases ADD COLUMN IF NOT EXISTS age_bucket       TEXT;
+ALTER TABLE gold.fact_cases ADD COLUMN IF NOT EXISTS age_bucket_order INTEGER;
 
 -- Monthly volumes and time to close, by service group and request kind.
 -- Small enough for any tool; medians and 90th percentiles are computed here because
