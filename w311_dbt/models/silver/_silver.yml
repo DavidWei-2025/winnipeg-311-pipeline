@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: interactions
+    description: >
+      One row per interaction (case_id + interaction_id), using its latest version in Bronze,
+      with real dates in Winnipeg time, coordinates, and the type without its '_VOF' suffix.
+    columns:
+      - name: case_id
+        data_tests:
+          - not_null
+      - name: interaction_id
+        data_tests:
+          - not_null
+      - name: is_vof
+        data_tests:
+          - not_null
+      - name: open_at
+        description: Open date and time. The source gives Winnipeg local time.
+        data_tests:
+          - not_null
+      - name: raw_id
+        description: The Bronze row this interaction came from.
+        data_tests:
+          - unique
+          - not_null
+      - name: version_count
+        description: How many versions of this interaction Bronze holds.
+        data_tests:
+          - not_null

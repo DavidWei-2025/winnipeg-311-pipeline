@@ -1,0 +1,21 @@
+# dbt project for the Silver and Gold layers.
+# Bronze is loaded by Python (extraction/) and declared here as a source.
+
+name: winnipeg_311
+version: "1.0.0"
+profile: winnipeg_311
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  winnipeg_311:
+    silver:
+      # In the dev target, tables go to the schema dbt_silver (target schema "dbt" + "_silver"),
+      # so they can be compared with the old silver tables before switching over.
+      +schema: silver
+      +materialized: table

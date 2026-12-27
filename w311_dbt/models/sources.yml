@@ -1,0 +1,36 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw 311 Service Requests, loaded by the Python extract (extraction/).
+    schema: bronze
+    tables:
+      - name: service_requests_raw
+        description: >
+          One row per version of each interaction, with every value stored as text.
+          A row is only added when its values are new.
+        columns:
+          - name: raw_id
+            data_tests:
+              - unique
+              - not_null
+          - name: case_id
+            data_tests:
+              - not_null
+          - name: interaction_id
+            data_tests:
+              - not_null
+          - name: row_hash
+            data_tests:
+              - not_null
+          - name: batch_id
+            data_tests:
+              - not_null
+
+      - name: load_log
+        description: One row per load run.
+        columns:
+          - name: batch_id
+            data_tests:
+              - unique
+              - not_null
