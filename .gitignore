@@ -242,3 +242,5 @@ logs/
 .DS_Store
 Thumbs.db
 reports/*.pbix
+w311_dbt/target/
+w311_dbt/logs/
