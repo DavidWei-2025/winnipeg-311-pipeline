@@ -1,14 +1,14 @@
 # Winnipeg 311 Pipeline
 
-A daily data pipeline that loads City of Winnipeg 311 service requests, cleans them, and turns them into a Power BI report on how quickly city services respond, with a focus on winter services such as snow clearing.
+A daily data pipeline that loads City of Winnipeg 311 service requests, cleans and tests them with dbt, and turns them into a Power BI report on how quickly city services respond, with a focus on winter services such as snow clearing.
 
-> **Status:** The pipeline (Bronze, Silver, Gold) and a four-page Power BI report work end to end. Scheduling is next. See the [roadmap](#roadmap).
+> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Daily scheduling is next. See the [roadmap](#roadmap).
 
 ![Overview page of the Power BI report](reports/screenshots/overview.png)
 
 ## Why I'm building this
 
-I'm a Data Science and Machine Learning student at RRC Polytech in Winnipeg. I wanted a project that works like a real data pipeline: real data that changes every day, layered storage, data quality checks, tests and clear documentation.
+I'm a Data Science and Machine Learning student at RRC Polytech in Winnipeg. I wanted a project that works like a real data pipeline: real data that changes every day, layered storage, transformations in dbt, data quality tests and clear documentation.
 
 I also wanted it to answer questions people in Winnipeg care about, especially in winter:
 
@@ -44,19 +44,20 @@ Contains information licensed under the Open Government Licence – Winnipeg.
 ## How it works
 
 ```
-Bulk CSV export -> Python extract -> Bronze  -> Silver          -> Gold          -> Power BI
-(daily snapshot)   (stream, hash)    (raw,      (typed, one row    (star schema,    (4 pages)
-                                     every      per case, mapped   summary tables)
-                                     version)   categories)
+                 Python (extract, load)        dbt (transform, test)
+Bulk CSV export -> stream, hash -> Bronze  -> Silver          -> Gold          -> Power BI
+(daily snapshot)                   (raw,      (typed, one row    (star schema,    (4 pages)
+                                   every      per case, mapped   summary tables)
+                                   version)   categories)
 ```
 
-- **Extract:** Python streams the portal's bulk CSV export, keeps Service Requests since 2019, and computes a hash of each row.
-- **Bronze:** raw records stored as the source sent them. Only rows that are new or changed are added, so every version of a request is kept once.
-- **Silver:** the latest version of each interaction with real dates (Winnipeg time), numbers and coordinates; one row per case; and rule-based categories for about 2,400 request types and 14 channels.
-- **Gold:** a star schema for reports (`fact_cases` with date, service, channel and location dimensions) plus two summary tables: monthly service performance and the open backlog by age.
+- **Extract and load (Python):** streams the portal's bulk CSV export, keeps Service Requests since 2019, computes a hash of each row and adds only new or changed rows to Bronze. Every version of a request is kept once.
+- **Silver (dbt):** the latest version of each interaction with real dates (Winnipeg time), numbers and coordinates; one row per case; and rule-based categories for about 2,400 request types and 14 channels.
+- **Gold (dbt):** a star schema for reports (`fact_cases` with date, service, channel and location dimensions) plus two summary tables: monthly service performance and the open backlog by age.
+- **Tests (dbt):** 94 data tests run after each model is built. If a test fails, the models that depend on it are skipped, so Power BI never reads tables built on bad data.
 - **Power BI:** a four-page report on the Gold tables, saved in the repository as a template (`.pbit`) without data.
 
-Each layer is rebuilt in one transaction, then checked with SQL queries in `sql/<layer>/checks.sql`.
+`python -m pipeline.run` runs the two steps in order, logs each step and its time to `logs/`, and stops with an error code if either step fails.
 
 ## The Power BI report
 
@@ -92,7 +93,7 @@ Each decision below came from testing the real data first. The early tests are i
 
 Sorting made requests about 9 times slower, and even unsorted the query API was too slow for 3.1 million rows (about 20 hours). The bulk export is about 580 times faster, so loads use it.
 
-**A daily snapshot with hash-based change detection.** The export cannot filter on `:updated_at` quickly, so a normal incremental load was not possible. Instead, every run downloads the full snapshot (about 3 minutes) and inserts only rows whose hash is new, with a single anti-join. The first load took about 14 minutes; a second run on the same day stored 0 rows in 3.5 minutes. This also handles a quirk of the portal: about 118,000 open requests are rewritten every day without any change, and the hash skips them.
+**A daily snapshot with hash-based change detection.** The export cannot filter on `:updated_at` quickly, so a normal incremental load was not possible. Instead, every run downloads the full snapshot (usually 3 to 4 minutes, longer when the portal is slow) and inserts only rows whose hash is new, with a single anti-join. The first load took about 14 minutes; a second run on the same day stored 0 rows in 3.5 minutes. This also handles a quirk of the portal: about 118,000 open requests are rewritten every day without any change, and the hash skips them.
 
 **One hash for two formats.** The export and the API write the same values differently, for example `2019 Jul 15 07:31:00 PM` against `2019-07-15T19:31:00.000`, or coordinates with 11 decimals against 6. Bronze keeps each source's raw text, but the hash uses a canonical form of each value, so a record gets the same hash from either source.
 
@@ -106,9 +107,26 @@ Sorting made requests about 9 times slower, and even unsorted the query API was 
 
 **Placeholder locations become empty.** 262 rows have the point (-103.49, 0.00), which is the origin of the map grid the city uses, not a place in Winnipeg. Silver stores them as no location instead of a point in the wrong province.
 
-**Categories from rules, not by hand.** There are about 2,400 request types. Instead of classifying each one, [`mappings/`](mappings/) holds ordered rules (regular expressions): 32 for service groups, 13 for winter sub-groups, 6 for request kinds and 9 for channels. 98.95% of cases fall into a specific group. The rules are plain CSV files, tested with pytest, and can be changed and re-applied in seconds with `python -m transform.run maps`. Only 57% of cases are service requests that need work in the field; the rest are account and payment questions, transfers, follow-ups, information and feedback.
+**Categories from rules, not by hand.** There are about 2,400 request types. Instead of classifying each one, [`w311_dbt/seeds/`](w311_dbt/seeds/) holds ordered rules (regular expressions): 32 for service groups, 13 for winter sub-groups, 6 for request kinds and 9 for channels. 98.95% of cases fall into a specific group. The rules are plain CSV files that dbt loads as seeds. pytest checks that every pattern is valid and matches the examples it should, and a dbt test warns if more than 2% of cases fall through to the catch-all rule. Only 57% of cases are service requests that need work in the field; the rest are account and payment questions, transfers, follow-ups, information and feedback.
 
 **Measured before optimizing.** The first version of the interactions load took about 6 minutes. Two guesses (more memory, dropping indexes) did not help. Timing each step and `EXPLAIN ANALYZE` showed the cause: PostgreSQL inlines CTEs, so a regular expression that parsed coordinates ran several times per row. Replacing it with `split_part` brought the load down to about 3.5 minutes.
+
+### dbt
+
+**Python for extract and load, dbt for transform.** dbt cannot download data, and Python is a poor place for SQL transformations. So Python loads Bronze, and dbt owns everything after it. Bronze is declared as a dbt source, and models refer to each other with `ref()`, so dbt knows the build order and draws the lineage graph.
+
+**The move to dbt was checked against the old build.** Silver and Gold were first built with hand-written SQL run by Python. I rebuilt them in dbt in a separate schema and compared every table with the old one in both directions (`EXCEPT`). All tables matched row for row. The only differences were 3 cases whose age moved from 7.00 to 7.01 days because the two builds ran about 8 minutes apart. The comparison also found a hidden bug in both versions: a case with an empty type or channel matched no rule and silently dropped out of `fact_cases`. The real data has no such cases yet, but the catch-all rule now also matches empty values, and a test checks that every case reaches the fact table.
+
+**Tests that check the data, not only the code.** The 94 tests cover:
+
+- keys: `unique` and `not_null` on every table key, and `relationships` from `fact_cases` to each dimension;
+- values: `accepted_values` for status groups and age buckets;
+- business rules (13 custom SQL tests): one row per interaction, every interaction counted in its case, all interactions of a case agree on type and status, every case reaches `fact_cases`, the monthly summary adds up to the fact table, and only open cases have an age bucket;
+- source data: no duplicate rows within one load in Bronze.
+
+Two tests are warnings rather than errors (the share of cases in the catch-all group, and unknown channels), because they call for a rule change, not a stopped pipeline.
+
+**Two targets.** `dev` builds into `dbt_silver` and `dbt_gold`, so a change can be tested without touching the tables Power BI reads. `prod` builds `silver` and `gold`. A small macro (`generate_schema_name`) sets the schema names. The database password comes from `.env`, not from `profiles.yml`.
 
 ### Gold and Power BI
 
@@ -126,9 +144,10 @@ Sorting made requests about 9 times slower, and even unsorted the query API was 
 
 | Tool | Role |
 | --- | --- |
-| Python | Streams the export, loads PostgreSQL and runs the SQL builds (`requests`, `psycopg`) |
+| Python | Streams the export, loads Bronze and runs the whole pipeline (`requests`, `psycopg`) |
+| dbt Core | Builds and tests Silver and Gold (`dbt-core` 1.12, `dbt-postgres`) |
 | PostgreSQL | Stores the Bronze, Silver and Gold layers (tested on PostgreSQL 18) |
-| SQL | Cleaning, mapping, star schema and data quality checks |
+| SQL | Cleaning, mapping and the star schema, written as dbt models |
 | pytest | Unit tests for record parsing and the mapping rules |
 | Power BI | Data model, DAX measures and the report |
 | Airflow, Docker | Planned: daily scheduling and one-command setup |
@@ -147,17 +166,21 @@ cp .env.example .env
 # 3. Run the unit tests
 python -m pytest
 
-# 4. Load Service Requests since 2019 into Bronze (first run about 15 minutes; later runs about 4)
-python -m extraction.run export
-
-# 5. Build Silver (about 6 minutes) and Gold (about 1.5 minutes)
-python -m transform.run silver
-python -m transform.run gold
+# 4. Run the pipeline: load Bronze, then build and test Silver and Gold with dbt
+#    (first run about 25 minutes; later runs about 12 to 20, depending on the portal)
+python -m pipeline.run
 ```
 
-Tables are created automatically on the first run. To keep the data current, run steps 4 and 5 once a day.
+Tables are created automatically on the first run. To keep the data current, run step 4 once a day. Each run writes a log to `logs/pipeline_<date>.log`.
 
-To check the data, run the queries in `sql/silver/checks.sql` and `sql/gold/checks.sql` one at a time; each one says what result to expect.
+Other options:
+
+```bash
+python -m pipeline.run --skip-export      # rebuild Silver and Gold from the current Bronze
+python -m pipeline.run --target dev       # build into dbt_silver and dbt_gold to test a change
+```
+
+You can also run dbt directly from the `w311_dbt` folder (for example `dbt build --select fact_cases`). dbt reads the connection settings from environment variables; on Windows, load them from `.env` with `. .\scripts\load_env.ps1`.
 
 To open the report, open `reports/winnipeg_311.pbit` in Power BI Desktop, connect to your PostgreSQL server (database `winnipeg_311`), and refresh.
 
@@ -168,21 +191,26 @@ To open the report, open `reports/winnipeg_311.pbit` in Power BI Desktop, connec
 - [x] Build Silver and the rule-based category mapping
 - [x] Build the Gold star schema and summary tables
 - [x] Build the four-page Power BI report
-- [ ] One command for the daily run, with logging
-- [ ] Schedule the daily run with Airflow in Docker
+- [x] Move Silver and Gold to dbt, with 94 data tests
+- [x] One command for the daily run, with logging
+- [ ] Schedule the daily run (Windows Task Scheduler, then Airflow in Docker)
 - [ ] Polish the report design and add a map of winter requests
 
 ## Project structure
 
 ```
 winnipeg-311-pipeline/
+├── pipeline/      # Python: one command for the daily run (export, then dbt build)
 ├── extraction/    # Python: download from the portal and load Bronze
-├── transform/     # Python: run the Silver and Gold builds, load the mapping rules
-├── sql/
-│   ├── bronze/    # Bronze tables
-│   ├── silver/    # Silver tables, loads and checks
-│   └── gold/      # Star schema, summary tables and checks
-├── mappings/      # Rules for service groups, winter groups, request kinds and channels (CSV)
+├── sql/bronze/    # Bronze tables
+├── w311_dbt/      # dbt project for Silver and Gold
+│   ├── models/    # silver/ and gold/ models, sources and column tests
+│   ├── seeds/     # Rules for service groups, winter groups, request kinds and channels (CSV)
+│   ├── tests/     # Custom data tests (SQL)
+│   ├── macros/    # Schema names for the dev and prod targets
+│   └── analyses/  # Queries behind the findings in this README
+├── transform/     # Python: read the mapping rules for the unit tests
+├── scripts/       # Load .env into a PowerShell session
 ├── notebooks/     # Data profiling and API tests
 ├── tests/         # Unit tests (pytest)
 ├── reports/       # Power BI template (.pbit) and screenshots
