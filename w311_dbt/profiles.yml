@@ -1,6 +1,11 @@
 # Connection settings. They come from the same environment variables as the Python code
 # (POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD),
 # so no password is stored in this file.
+#
+# Two targets on the same database:
+#   dev  (default)       builds in dbt_silver and dbt_gold, to try a change safely
+#   prod (--target prod) builds in silver and gold, the tables Power BI reads
+# The schema names come from macros/generate_schema_name.sql.
 
 winnipeg_311:
   target: dev
@@ -12,5 +17,14 @@ winnipeg_311:
       dbname: "{{ env_var('POSTGRES_DB', 'winnipeg_311') }}"
       user: "{{ env_var('POSTGRES_USER', 'postgres') }}"
       password: "{{ env_var('POSTGRES_PASSWORD') }}"
-      schema: dbt   # models with schema "silver" are built in dbt_silver
+      schema: dbt
+      threads: 4
+    prod:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | as_number }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'winnipeg_311') }}"
+      user: "{{ env_var('POSTGRES_USER', 'postgres') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      schema: public   # not used: every model and seed sets its own schema
       threads: 4

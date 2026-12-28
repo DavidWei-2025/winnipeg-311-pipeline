@@ -1,1 +1,1 @@
-"""Build the Silver (and later Gold) layers from Bronze with SQL files."""
+"""Python helpers for the transform layer. The Silver and Gold builds themselves are in w311_dbt/."""
