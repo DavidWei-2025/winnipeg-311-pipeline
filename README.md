@@ -4,7 +4,7 @@ A daily data pipeline that loads City of Winnipeg 311 service requests, cleans a
 
 > **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Daily scheduling is next. See the [roadmap](#roadmap).
 
-![Overview page of the Power BI report](reports/screenshots/overview.png)
+![Overview page of the Power BI report](reports/screenshots/1_overview.png)
 
 ## Why I'm building this
 
@@ -68,9 +68,9 @@ Bulk CSV export -> stream, hash -> Bronze  -> Silver          -> Gold          -
 | Open Backlog | How many cases are open, how old they are, and which departments hold them |
 | Winter Services | Winter requests by season and by type, compared with the season before |
 
-![Time to Close page](reports/screenshots/time_to_close.png)
-![Open Backlog page](reports/screenshots/open_backlog.png)
-![Winter Services page](reports/screenshots/winter_services.png)
+![Time to Close page](reports/screenshots/2_time_to_close.png)
+![Open Backlog page](reports/screenshots/3_open_backlog.png)
+![Winter Services page](reports/screenshots/4_winter_services.png)
 
 ## Design decisions
 
