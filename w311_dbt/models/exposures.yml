@@ -1,0 +1,22 @@
+version: 2
+
+# The Power BI report is not built by dbt, but it reads the Gold tables.
+# Declaring it here adds it to the lineage graph as the last step of the pipeline.
+exposures:
+  - name: winnipeg_311_report
+    label: Winnipeg 311 Power BI report
+    type: dashboard
+    maturity: medium
+    description: >
+      Four-page Power BI report (Overview, Time to Close, Open Backlog, Winter Services).
+      It imports these Gold tables; the template is reports/winnipeg_311.pbit.
+    depends_on:
+      - ref('fact_cases')
+      - ref('dim_date')
+      - ref('dim_service')
+      - ref('dim_channel')
+      - ref('dim_location')
+      - ref('monthly_service_summary')
+      - ref('open_backlog')
+    owner:
+      name: Jianping Wei
