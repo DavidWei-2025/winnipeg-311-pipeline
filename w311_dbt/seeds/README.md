@@ -1,8 +1,10 @@
 # Mapping rules
 
 The 311 data has about 2,400 request types and 14 channels. Instead of classifying
-each one by hand, these files hold **rules**. `python -m transform.run maps` loads
-them into the database and applies them to every type and channel in Silver.
+each one by hand, these files hold **rules**. They are dbt seeds: `dbt seed` loads
+them into the database, and the models `type_map` and `channel_map` apply them to every
+type and channel in Silver. After editing a file, `dbt build --select type_rules+`
+(or the file you changed) reloads it and rebuilds everything that depends on it.
 
 | File | What it decides |
 |---|---|
@@ -16,8 +18,8 @@ How a rule works:
 - `pattern` is a case-insensitive regular expression matched against the type (or channel) name.
 - For each value, the matching rule with the **lowest priority number wins**. Put specific rules before general ones.
 - In `type_rules.csv`, a `reason` (department) limits the rule to that department; an empty `reason` means any department.
-- The last rule in each file is `.` (matches everything), so every value gets a result. Rules whose group starts with "Other" are fallbacks; `sql/silver/checks.sql` (check 8) shows how many cases end up there.
-- Avoid `\b` (word boundary): Python and PostgreSQL read it differently. The tests in `tests/test_mappings.py` check the rules with Python; the build applies them in PostgreSQL.
+- The last rule in each file is `.` (matches everything), so every value gets a result. Rules whose group starts with "Other" are fallbacks; the test `assert_mapping_fallback_share` warns when they hold more than 2% of cases.
+- Avoid `\b` (word boundary): Python and PostgreSQL read it differently. The tests in `tests/test_mappings.py` check the rules with Python; dbt applies them in PostgreSQL.
 
 Notes:
 

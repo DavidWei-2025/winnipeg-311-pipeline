@@ -28,3 +28,61 @@ models:
         description: How many versions of this interaction Bronze holds.
         data_tests:
           - not_null
+
+  - name: cases
+    description: >
+      One row per case. Type, status and dates come from the first interaction; the location
+      comes from the first interaction that has one.
+    columns:
+      - name: case_id
+        data_tests:
+          - unique
+          - not_null
+      - name: first_interaction_id
+        data_tests:
+          - not_null
+      - name: interaction_count
+        description: How many times the problem was reported.
+        data_tests:
+          - not_null
+      - name: location_count
+        description: Distinct points among the reports; 0 when no report has one.
+        data_tests:
+          - not_null
+      - name: channel_count
+        data_tests:
+          - not_null
+
+  - name: type_map
+    description: The result of the mapping rules for every (department, request type) in cases.
+    columns:
+      - name: reason
+        data_tests:
+          - not_null
+      - name: type_clean
+        data_tests:
+          - not_null
+      - name: service_group
+        data_tests:
+          - not_null
+      - name: is_winter
+        data_tests:
+          - not_null
+      - name: request_kind
+        data_tests:
+          - not_null
+      - name: type_rule_priority
+        description: Which rule in type_rules.csv matched, to explain the result.
+        data_tests:
+          - not_null
+
+  - name: channel_map
+    description: The channel group for every channel type in interactions.
+    columns:
+      - name: channel_type
+        data_tests:
+          - unique
+          - not_null
+      - name: channel_group
+        data_tests:
+          - not_null

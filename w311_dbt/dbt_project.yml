@@ -12,6 +12,9 @@ macro-paths: ["macros"]
 
 clean-targets: ["target", "dbt_packages"]
 
+flags:
+  send_anonymous_usage_stats: false
+
 models:
   winnipeg_311:
     silver:
@@ -19,3 +22,31 @@ models:
       # so they can be compared with the old silver tables before switching over.
       +schema: silver
       +materialized: table
+
+# The mapping rules (seeds/*.csv). Column types are set here so that dbt does not guess them:
+# an empty department must stay NULL, and every pattern must stay text.
+seeds:
+  winnipeg_311:
+    +schema: silver
+    type_rules:
+      +column_types:
+        priority: integer
+        reason: text
+        pattern: text
+        service_group: text
+        is_winter: boolean
+    winter_rules:
+      +column_types:
+        priority: integer
+        pattern: text
+        winter_group: text
+    kind_rules:
+      +column_types:
+        priority: integer
+        pattern: text
+        request_kind: text
+    channel_rules:
+      +column_types:
+        priority: integer
+        pattern: text
+        channel_group: text

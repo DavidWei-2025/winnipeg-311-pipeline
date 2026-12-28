@@ -1,10 +1,13 @@
-"""Load the mapping rules in mappings/*.csv into the silver.*_rules tables."""
+"""Read and check the mapping rules in w311_dbt/seeds/*.csv.
+
+The files are dbt seeds: dbt loads them and applies them in the models type_map and
+channel_map. load_rules is kept for the older build in transform/run.py."""
 
 import csv
 import re
 from pathlib import Path
 
-MAPPINGS_DIR = Path(__file__).resolve().parent.parent / "mappings"
+MAPPINGS_DIR = Path(__file__).resolve().parent.parent / "w311_dbt" / "seeds"
 
 # CSV file -> (table, columns in CSV order)
 RULE_FILES = {
@@ -17,7 +20,7 @@ RULE_FILES = {
 
 def read_rules(file_name: str) -> list[dict]:
     """Read one rule file and check it: unique priorities, valid patterns, a catch-all last rule."""
-    with open(MAPPINGS_DIR / file_name, newline="", encoding="utf-8-sig") as f:
+    with open(MAPPINGS_DIR / file_name, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     priorities = [int(row["priority"]) for row in rows]

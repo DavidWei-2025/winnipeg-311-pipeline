@@ -1,0 +1,65 @@
+version: 2
+
+seeds:
+  - name: type_rules
+    description: Rules for the service group and the winter flag of each request type.
+    columns:
+      - name: priority
+        description: Lower numbers are tried first; the first matching rule wins.
+        data_tests:
+          - unique
+          - not_null
+      - name: reason
+        description: Only apply the rule to this department; empty means any department.
+      - name: pattern
+        description: Case-insensitive regular expression matched against the type.
+        data_tests:
+          - not_null
+      - name: service_group
+        data_tests:
+          - not_null
+      - name: is_winter
+        data_tests:
+          - not_null
+
+  - name: winter_rules
+    description: Rules for the winter sub-group of winter request types.
+    columns:
+      - name: priority
+        data_tests:
+          - unique
+          - not_null
+      - name: pattern
+        data_tests:
+          - not_null
+      - name: winter_group
+        data_tests:
+          - not_null
+
+  - name: kind_rules
+    description: Rules for the request kind (service request, information, transfer, ...).
+    columns:
+      - name: priority
+        data_tests:
+          - unique
+          - not_null
+      - name: pattern
+        data_tests:
+          - not_null
+      - name: request_kind
+        data_tests:
+          - not_null
+
+  - name: channel_rules
+    description: Rules for the channel group (Phone, Email, Online form, ...).
+    columns:
+      - name: priority
+        data_tests:
+          - unique
+          - not_null
+      - name: pattern
+        data_tests:
+          - not_null
+      - name: channel_group
+        data_tests:
+          - not_null
