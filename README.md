@@ -2,7 +2,7 @@
 
 A daily data pipeline that loads City of Winnipeg 311 service requests, cleans and tests them with dbt, and turns them into a Power BI report on how quickly city services respond, with a focus on winter services such as snow clearing.
 
-> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Daily scheduling is next. See the [roadmap](#roadmap).
+> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. It runs every morning as a Windows scheduled task. See the [roadmap](#roadmap).
 
 ![Overview page of the Power BI report](reports/screenshots/1_overview.png)
 
@@ -175,7 +175,16 @@ python -m pytest
 python -m pipeline.run
 ```
 
-Tables are created automatically on the first run. To keep the data current, run step 4 once a day. Each run writes a log to `logs/pipeline_<date>.log`.
+Tables are created automatically on the first run. Each run writes a log to `logs/pipeline_<date>.log`.
+
+To keep the data current on Windows, schedule the pipeline to run every day:
+
+```powershell
+.\scripts\register_daily_task.ps1              # every day at 08:00; use -At 06:30 for another time
+Start-ScheduledTask -TaskName "Winnipeg 311 pipeline"   # run it now
+```
+
+The task runs `scripts/run_pipeline.bat`, which activates the conda environment (set your Anaconda folder at the top of the file) and appends everything printed, including the dbt output, to `logs/task_output.log`. If the computer is off at the scheduled time, the task runs as soon as it is back on.
 
 Other options:
 
@@ -197,7 +206,8 @@ To open the report, open `reports/winnipeg_311.pbit` in Power BI Desktop, connec
 - [x] Build the four-page Power BI report
 - [x] Move Silver and Gold to dbt, with 94 data tests
 - [x] One command for the daily run, with logging
-- [ ] Schedule the daily run (Windows Task Scheduler, then Airflow in Docker)
+- [x] Schedule the daily run with Windows Task Scheduler
+- [ ] Move the schedule to Airflow in Docker
 - [ ] Polish the report design and add a map of winter requests
 
 ## Project structure
@@ -214,7 +224,7 @@ winnipeg-311-pipeline/
 │   ├── macros/    # Schema names for the dev and prod targets
 │   └── analyses/  # Queries behind the findings in this README
 ├── transform/     # Python: read the mapping rules for the unit tests
-├── scripts/       # Load .env into a PowerShell session
+├── scripts/       # Daily scheduled task, and loading .env into PowerShell
 ├── notebooks/     # Data profiling and API tests
 ├── tests/         # Unit tests (pytest)
 ├── reports/       # Power BI template (.pbit) and screenshots
