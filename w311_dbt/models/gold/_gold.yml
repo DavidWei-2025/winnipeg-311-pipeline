@@ -1,0 +1,138 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per calendar day, from 2019-01-01 to the end of next year.
+    columns:
+      - name: date_key
+        description: yyyymmdd, for example 20261225.
+        data_tests:
+          - unique
+          - not_null
+      - name: date
+        data_tests:
+          - unique
+          - not_null
+      - name: winter_season
+        description: "'2025-26' for November 2025 to April 2026; NULL from May to October."
+
+  - name: dim_service
+    description: One row per (department, request type), with its service group, request kind and winter group.
+    columns:
+      - name: service_key
+        data_tests:
+          - unique
+          - not_null
+      - name: service_group
+        data_tests:
+          - not_null
+      - name: request_kind
+        data_tests:
+          - not_null
+
+  - name: dim_channel
+    description: One row per channel, with its channel group.
+    columns:
+      - name: channel_key
+        data_tests:
+          - unique
+          - not_null
+      - name: channel_type
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_location
+    description: One row per (neighbourhood, ward); 'Unknown' when a case has no location.
+    columns:
+      - name: location_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fact_cases
+    description: One row per case, with keys to the date, service, channel and location dimensions.
+    columns:
+      - name: case_id
+        data_tests:
+          - unique
+          - not_null
+      # Every key points to a row in its dimension (was check 2 in sql/gold/checks.sql)
+      - name: open_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: close_date_key
+        description: NULL while the case is open.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: service_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_service')
+                field: service_key
+      - name: channel_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel_key
+      - name: location_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: status_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Open', 'Closed', 'Handled at first contact']
+      - name: is_open
+        data_tests:
+          - not_null
+      - name: days_open
+        description: Open cases only. Age in days at the time of the build.
+      - name: age_bucket
+        description: Open cases only.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['0-7 days', '8-30 days', '31-90 days', '91-365 days', 'Over 1 year']
+      - name: interaction_count
+        description: How many times the problem was reported.
+        data_tests:
+          - not_null
+
+  - name: monthly_service_summary
+    description: >
+      Monthly volumes and time to close, by service group and request kind.
+      Medians and 90th percentiles use Closed cases only.
+    columns:
+      - name: month_start
+        data_tests:
+          - not_null
+      - name: cases
+        data_tests:
+          - not_null
+
+  - name: open_backlog
+    description: Open cases at the time of the build, by service group, department and age.
+    columns:
+      - name: age_bucket
+        data_tests:
+          - not_null
+      - name: open_cases
+        data_tests:
+          - not_null

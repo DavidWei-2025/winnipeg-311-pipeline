@@ -9,6 +9,7 @@ model-paths: ["models"]
 seed-paths: ["seeds"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
+analysis-paths: ["analyses"]
 
 clean-targets: ["target", "dbt_packages"]
 
@@ -21,6 +22,10 @@ models:
       # In the dev target, tables go to the schema dbt_silver (target schema "dbt" + "_silver"),
       # so they can be compared with the old silver tables before switching over.
       +schema: silver
+      +materialized: table
+    gold:
+      # Star schema and summary tables for Power BI; dbt_gold in the dev target
+      +schema: gold
       +materialized: table
 
 # The mapping rules (seeds/*.csv). Column types are set here so that dbt does not guess them:
