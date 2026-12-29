@@ -2,7 +2,7 @@
 
 A daily data pipeline that loads City of Winnipeg 311 service requests, cleans and tests them with dbt, and turns them into a Power BI report on how quickly city services respond, with a focus on winter services such as snow clearing.
 
-> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Airflow, running in Docker, runs the pipeline every evening at 21:00. See the [roadmap](#roadmap).
+> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Airflow, running in Docker, runs the pipeline every evening at 21:00. See the [next steps](#next-steps).
 
 ![Overview page of the Power BI report](reports/screenshots/1_overview.png)
 
@@ -234,19 +234,10 @@ Start-ScheduledTask -TaskName "Winnipeg 311 pipeline"   # run it now
 
 The task runs `scripts/run_pipeline.bat`, which activates the conda environment (set your Anaconda folder at the top of the file) and appends everything printed, including the dbt output, to `logs/task_output.log`. If the computer is off at the scheduled time, the task runs as soon as it is back on.
 
-## Roadmap
+## Next steps
 
-- [x] Set up the project and profile the data
-- [x] Load Bronze from the bulk export, with daily change detection
-- [x] Build Silver and the rule-based category mapping
-- [x] Build the Gold star schema and summary tables
-- [x] Build the four-page Power BI report
-- [x] Move Silver and Gold to dbt, with 94 data tests
-- [x] One command for the daily run, with logging
-- [x] Schedule the daily run with Windows Task Scheduler
-- [x] Run the daily schedule with Airflow in Docker
-- [ ] Send an email when a run fails
-- [ ] Polish the report design and add a map of winter requests
+- Send an email when a run fails
+- Polish the report design and add a map of winter requests
 
 ## Project structure
 
