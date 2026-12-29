@@ -2,7 +2,7 @@
 
 A daily data pipeline that loads City of Winnipeg 311 service requests, cleans and tests them with dbt, and turns them into a Power BI report on how quickly city services respond, with a focus on winter services such as snow clearing.
 
-> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. It runs every morning as a Windows scheduled task. See the [roadmap](#roadmap).
+> **Status:** One command (`python -m pipeline.run`) loads the latest data, builds the Silver and Gold layers with dbt and runs 94 data tests. The four-page Power BI report reads the Gold tables. Airflow, running in Docker, runs the pipeline every evening at 21:00. See the [roadmap](#roadmap).
 
 ![Overview page of the Power BI report](reports/screenshots/1_overview.png)
 
@@ -61,7 +61,11 @@ Bulk CSV export -> stream, hash -> Bronze  -> Silver          -> Gold          -
 
 The same flow as dbt draws it, table by table, is in the [lineage graph](docs/lineage.png).
 
-`python -m pipeline.run` runs the two steps in order, logs each step and its time to `logs/`, and stops with an error code if either step fails.
+**Orchestration (Airflow):** the DAG `winnipeg_311_daily` runs the two steps as two tasks, `export_to_bronze` then `dbt_build`, every evening at 21:00. Each task has its own status, duration and log, so a failure shows which step broke and only that step needs to run again.
+
+![Three successful runs of the Airflow DAG, with the dbt build log](docs/airflow_run.png)
+
+Without Airflow, `python -m pipeline.run` runs the same two steps in order, logs each step and its time to `logs/`, and stops with an error code if either step fails.
 
 ## The Power BI report
 
@@ -132,6 +136,20 @@ Two tests are warnings rather than errors (the share of cases in the catch-all g
 
 **Two targets.** `dev` builds into `dbt_silver` and `dbt_gold`, so a change can be tested without touching the tables Power BI reads. `prod` builds `silver` and `gold`. A small macro (`generate_schema_name`) sets the schema names. The database password comes from `.env`, not from `profiles.yml`.
 
+### Airflow
+
+**One machine, so the LocalExecutor.** The official Docker Compose setup uses Celery, Redis and separate workers. With one daily DAG on one computer, the LocalExecutor runs the tasks inside the scheduler, which removes three services and keeps the setup to Airflow's own PostgreSQL, the scheduler, the DAG processor and the API server.
+
+**dbt in its own virtual environment.** Airflow and dbt pin many of the same libraries at different versions. The image installs dbt in a separate virtual environment (`/home/airflow/dbt-venv`), so neither can break the other, and the DAG calls that dbt by its full path.
+
+**The code is mounted, not copied.** The project folder is mounted into the containers, so a change to a dbt model or the extraction code is used by the next run without rebuilding the image. Only a change to the Dockerfile or its requirements needs `docker compose build`.
+
+**The data stays outside Docker.** The 311 database runs on the host, where Power BI also reads it. The containers reach it through `host.docker.internal`; everything else comes from the same `.env` file the rest of the project uses.
+
+**No catch-up runs.** Each run downloads a full snapshot, so a missed day needs no special run: the next run brings everything up to date. The DAG uses `catchup=False` and `max_active_runs=1`, and because every step is idempotent, an extra run only costs time.
+
+**Retry the download, not the tests.** The portal sometimes times out, so `export_to_bronze` retries once after 10 minutes. `dbt_build` does not retry: a failed data test needs a person to look at the data, and running it again would give the same result.
+
 ### Gold and Power BI
 
 **A star schema for the report.** `fact_cases` has one row per case with integer keys to four dimensions (date, service, channel, location). Power BI imports it and filters through single-direction, many-to-one relationships. The close date uses a second, inactive relationship that one measure turns on with `USERELATIONSHIP`.
@@ -154,7 +172,8 @@ Two tests are warnings rather than errors (the share of cases in the catch-all g
 | SQL | Cleaning, mapping and the star schema, written as dbt models |
 | pytest | Unit tests for record parsing and the mapping rules |
 | Power BI | Data model, DAX measures and the report |
-| Airflow, Docker | Planned: daily scheduling and one-command setup |
+| Airflow 3 | Runs the daily DAG: `export_to_bronze`, then `dbt_build` (LocalExecutor) |
+| Docker | Runs Airflow and its metadata database with Docker Compose |
 
 ## Run it yourself
 
@@ -177,15 +196,6 @@ python -m pipeline.run
 
 Tables are created automatically on the first run. Each run writes a log to `logs/pipeline_<date>.log`.
 
-To keep the data current on Windows, schedule the pipeline to run every day:
-
-```powershell
-.\scripts\register_daily_task.ps1              # every day at 08:00; use -At 06:30 for another time
-Start-ScheduledTask -TaskName "Winnipeg 311 pipeline"   # run it now
-```
-
-The task runs `scripts/run_pipeline.bat`, which activates the conda environment (set your Anaconda folder at the top of the file) and appends everything printed, including the dbt output, to `logs/task_output.log`. If the computer is off at the scheduled time, the task runs as soon as it is back on.
-
 Other options:
 
 ```bash
@@ -197,6 +207,33 @@ You can also run dbt directly from the `w311_dbt` folder (for example `dbt build
 
 To open the report, open `reports/winnipeg_311.pbit` in Power BI Desktop, connect to your PostgreSQL server (database `winnipeg_311`), and refresh.
 
+### Run it every day with Airflow
+
+You also need Docker Desktop. From the `airflow` folder:
+
+```bash
+# 1. Copy the settings file and fill in two random secrets
+#    (create each with: python -c "import secrets; print(secrets.token_urlsafe(32))")
+cp .env.example .env
+
+# 2. Build the image (Airflow 3.4 plus the extraction packages and dbt) and start Airflow
+docker compose build
+docker compose up -d
+```
+
+Open http://localhost:8080 (local only, no login), and turn on the `winnipeg_311_daily` DAG. It runs every evening at 21:00; the ▷ button runs it now. The 311 database settings come from the project's `.env`, and the containers reach PostgreSQL on your computer through `host.docker.internal`. Stop Airflow with `docker compose down`.
+
+### Or with Windows Task Scheduler
+
+Without Docker, Windows can run the pipeline every day instead:
+
+```powershell
+.\scripts\register_daily_task.ps1              # every day at 08:00; use -At 06:30 for another time
+Start-ScheduledTask -TaskName "Winnipeg 311 pipeline"   # run it now
+```
+
+The task runs `scripts/run_pipeline.bat`, which activates the conda environment (set your Anaconda folder at the top of the file) and appends everything printed, including the dbt output, to `logs/task_output.log`. If the computer is off at the scheduled time, the task runs as soon as it is back on.
+
 ## Roadmap
 
 - [x] Set up the project and profile the data
@@ -207,13 +244,15 @@ To open the report, open `reports/winnipeg_311.pbit` in Power BI Desktop, connec
 - [x] Move Silver and Gold to dbt, with 94 data tests
 - [x] One command for the daily run, with logging
 - [x] Schedule the daily run with Windows Task Scheduler
-- [ ] Move the schedule to Airflow in Docker
+- [x] Run the daily schedule with Airflow in Docker
+- [ ] Send an email when a run fails
 - [ ] Polish the report design and add a map of winter requests
 
 ## Project structure
 
 ```
 winnipeg-311-pipeline/
+├── airflow/       # Airflow in Docker: Dockerfile, docker-compose.yaml and the daily DAG
 ├── pipeline/      # Python: one command for the daily run (export, then dbt build)
 ├── extraction/    # Python: download from the portal and load Bronze
 ├── sql/bronze/    # Bronze tables
@@ -224,7 +263,7 @@ winnipeg-311-pipeline/
 │   ├── macros/    # Schema names for the dev and prod targets
 │   └── analyses/  # Queries behind the findings in this README
 ├── transform/     # Python: read the mapping rules for the unit tests
-├── scripts/       # Daily scheduled task, and loading .env into PowerShell
+├── scripts/       # Windows scheduled task, and loading .env into PowerShell
 ├── notebooks/     # Data profiling and API tests
 ├── tests/         # Unit tests (pytest)
 ├── reports/       # Power BI template (.pbit) and screenshots

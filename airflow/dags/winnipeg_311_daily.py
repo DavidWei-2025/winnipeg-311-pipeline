@@ -19,7 +19,7 @@ DBT = "/home/airflow/dbt-venv/bin/dbt"  # dbt has its own virtual environment in
 with DAG(
     dag_id="winnipeg_311_daily",
     description="Load Bronze from the portal, then build and test Silver and Gold with dbt",
-    schedule="0 8 * * *",  # every day at 08:00 Winnipeg time
+    schedule="0 21 * * *",  # every day at 08:00 Winnipeg time
     start_date=pendulum.datetime(2026, 12, 1, tz="America/Winnipeg"),
     catchup=False,  # do not run the days missed before the DAG was turned on
     max_active_runs=1,
