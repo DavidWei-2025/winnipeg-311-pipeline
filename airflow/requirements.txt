@@ -1,0 +1,4 @@
+# Packages the extraction code needs inside the Airflow image (dbt is installed separately).
+requests
+psycopg[binary]
+python-dotenv
