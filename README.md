@@ -57,9 +57,9 @@ Bulk CSV export -> stream, hash -> Bronze  -> Silver          -> Gold          -
 - **Tests (dbt):** 94 data tests run after each model is built. If a test fails, the models that depend on it are skipped, so Power BI never reads tables built on bad data.
 - **Power BI:** a four-page report on the Gold tables, saved in the repository as a template (`.pbit`) without data.
 
-The dbt lineage graph shows how each table is built, from the Bronze source (green) through the mapping rules, Silver and Gold to the Power BI report (orange):
+![Pipeline layers from the source to Power BI, with the dbt tests on each layer](docs/pipeline_flow.png)
 
-![dbt lineage graph from Bronze to the Power BI report](docs/lineage.png)
+The same flow as dbt draws it, table by table, is in the [lineage graph](docs/lineage.png).
 
 `python -m pipeline.run` runs the two steps in order, logs each step and its time to `logs/`, and stops with an error code if either step fails.
 

@@ -245,3 +245,6 @@ reports/*.pbix
 w311_dbt/target/
 w311_dbt/logs/
 w311_dbt/.user.yml
+
+# drawio
+*.drawio
