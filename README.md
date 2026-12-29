@@ -43,13 +43,7 @@ Contains information licensed under the Open Government Licence – Winnipeg.
 
 ## How it works
 
-```
-                 Python (extract, load)        dbt (transform, test)
-Bulk CSV export -> stream, hash -> Bronze  -> Silver          -> Gold          -> Power BI
-(daily snapshot)                   (raw,      (typed, one row    (star schema,    (4 pages)
-                                   every      per case, mapped   summary tables)
-                                   version)   categories)
-```
+![Pipeline overview: Python loads Bronze, dbt builds Silver and Gold in PostgreSQL, Airflow runs it daily, Power BI reads Gold](docs/pipeline_overview.png)
 
 - **Extract and load (Python):** streams the portal's bulk CSV export, keeps Service Requests since 2019, computes a hash of each row and adds only new or changed rows to Bronze. Every version of a request is kept once.
 - **Silver (dbt):** the latest version of each interaction with real dates (Winnipeg time), numbers and coordinates; one row per case; and rule-based categories for about 2,400 request types and 14 channels.
